@@ -1,1 +1,9 @@
-
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+authors:
+- family-names: "Clifton"
+  given-names: "Lena"
+title: "LenOS: Sympathetic Cybernetics"
+version: 1.2.0
+date-released: 2026-11-18
+url: "https://github.com/Pyrophany/LenOS"

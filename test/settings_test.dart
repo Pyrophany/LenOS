@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:LenOS/device_registry.dart';
 import 'package:LenOS/main.dart' show welcomeTitle;
+import 'package:LenOS/nfc_model.dart';
 import 'package:LenOS/settings_page.dart';
 import 'package:LenOS/theme_model.dart';
 import 'package:LenOS/terminal_settings.dart';
@@ -86,6 +87,7 @@ void main() {
           ChangeNotifierProvider.value(value: terminal),
           ChangeNotifierProvider.value(value: theme),
           ChangeNotifierProvider.value(value: devices),
+          ChangeNotifierProvider(create: (_) => NfcModel()),
         ],
         child: const MaterialApp(home: SettingsPage()),
       ));

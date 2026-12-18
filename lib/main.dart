@@ -13,7 +13,9 @@ import 'docs_page.dart';
 import 'fs/editor_session.dart';
 import 'fs/file_system_model.dart';
 import 'home_sections.dart';
+import 'ios_nfc_session.dart';
 import 'nfc_model.dart';
+import 'scan_button.dart';
 import 'settings_page.dart';
 import 'tab_hooks.dart';
 import 'tag_io.dart';
@@ -231,12 +233,18 @@ class _LenOSHomeState extends State<LenOSHome> with WidgetsBindingObserver {
   late final DeviceRegistry _devices;
   late final TagIo _tagIo;
 
+  /// Runs NFC instead of [_startSession] on iPhones.
+  IosNfcSession? _ios;
+
   @override
   void initState() {
     super.initState();
     _nfc = context.read<NfcModel>();
     _devices = context.read<DeviceRegistry>();
     _tagIo = TagIo(_nfc, _devices, onTerminalInputsCleared: _showCleared);
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      _ios = IosNfcSession(_nfc, _handleTag);
+    }
     WidgetsBinding.instance.addObserver(this);
     _startSession();
   }
@@ -270,6 +278,7 @@ class _LenOSHomeState extends State<LenOSHome> with WidgetsBindingObserver {
   }
 
   Future<void> _startSession() async {
+    if (_ios case final ios?) return ios.start();
     if (_sessionActive) return;
     final availability = await NfcManager.instance.checkAvailability();
     if (!mounted || availability != NfcAvailability.enabled) return;
@@ -280,8 +289,6 @@ class _LenOSHomeState extends State<LenOSHome> with WidgetsBindingObserver {
         pollingOptions: {
           NfcPollingOption.iso14443,
         }, // You can also specify iso18092 and iso15693.
-        // Keep the iOS session alive after a read instead of closing it.
-        invalidateAfterFirstReadIos: false,
         onDiscovered: _onTagDiscovered,
       );
       _nfc.setReaderActive(true);
@@ -293,6 +300,7 @@ class _LenOSHomeState extends State<LenOSHome> with WidgetsBindingObserver {
   }
 
   Future<void> _stopSession() async {
+    if (_ios case final ios?) return ios.stop();
     if (!_sessionActive) return;
     _sessionActive = false;
     // Deferred: this also runs from dispose(), where notifying listeners is not allowed.
@@ -320,35 +328,51 @@ class _LenOSHomeState extends State<LenOSHome> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _handleTag(NfcTag tag) async {
+  /// Reads the tag, or runs the queued work on it. Returns a short message
+  /// if that failed (shown by iOS), else null.
+  Future<String?> _handleTag(NfcTag tag) async {
     final uid = _tagUid(tag);
     if (uid == null) {
       debugPrint('Could not determine the tag UID.');
-      return;
+      return 'This device is not supported.';
     }
     _devices.recordScan(uid);
     final ndef = Ndef.from(tag);
     // Queued work (e.g. from the Terminal) takes this tag instead of a plain
     // read. A hold keeps the tag (and re-detections are ignored) until done.
     final pendingHold = _nfc.takePendingHold();
-    if (pendingHold != null) return _tagIo.hold(uid, ndef, pendingHold);
+    if (pendingHold != null) {
+      await _tagIo.hold(uid, ndef, pendingHold);
+      return _failureOf(pendingHold);
+    }
     final pendingWrite = _nfc.takePendingWrite();
-    if (pendingWrite != null) return _tagIo.write(uid, ndef, pendingWrite);
+    if (pendingWrite != null) {
+      await _tagIo.write(uid, ndef, pendingWrite);
+      return _failureOf(pendingWrite);
+    }
     if (ndef == null) {
       debugPrint('Tag $uid is not compatible with NDEF.');
-      return;
+      return 'This device is not supported.';
     }
-    final ok = await _tagIo.read(uid, ndef);
-    if (!ok) await _logTagDiagnostics(uid, tag, ndef);
+    if (await _tagIo.read(uid, ndef)) return null;
+    await _logTagDiagnostics(uid, tag, ndef);
+    return 'Could not read the device. Try again.';
   }
 
-  /// Read-only: prints what Android reports about a tag whose files could
+  /// The page that queued [job] shows the full reason.
+  static Future<String?> _failureOf(NfcTagJob job) => job.done.then<String?>(
+      (_) => null,
+      onError: (Object _) => 'That did not work. See LenOS for details.');
+
+  /// Read-only: prints what the phone reports about a tag whose files could
   /// not be read, and its first 64 bytes of memory (UID, lock bytes, the
   /// capability container and the start of the NDEF data), to find out why.
   Future<void> _logTagDiagnostics(String uid, NfcTag tag, Ndef ndef) async {
     debugPrint('Diagnostics for $uid: ndef maxSize=${ndef.maxSize} '
         'writable=${ndef.isWritable} cached=${ndef.cachedMessage != null} '
         'info=${ndef.additionalData}');
+    // The Android tag types throw on iPhones.
+    if (defaultTargetPlatform != TargetPlatform.android) return;
     final ul = MifareUltralightAndroid.from(tag);
     if (ul == null) {
       debugPrint('Diagnostics for $uid: no raw (MIFARE Ultralight) access.');
@@ -370,14 +394,15 @@ class _LenOSHomeState extends State<LenOSHome> with WidgetsBindingObserver {
     }
   }
 
-  /// Returns the tag UID as hex, using whichever platform tag type is present.
+  /// Returns the tag UID as hex, using whichever tag type is present. Only
+  /// the current platform's types are tried: the other's throw.
   String? _tagUid(NfcTag tag) {
-    final Uint8List? id =
-        NfcTagAndroid.from(tag)?.id ??
-        MiFareIos.from(tag)?.identifier ??
-        Iso7816Ios.from(tag)?.identifier ??
-        Iso15693Ios.from(tag)?.identifier ??
-        FeliCaIos.from(tag)?.currentIDm;
+    final Uint8List? id = defaultTargetPlatform == TargetPlatform.android
+        ? NfcTagAndroid.from(tag)?.id
+        : MiFareIos.from(tag)?.identifier ??
+              Iso7816Ios.from(tag)?.identifier ??
+              Iso15693Ios.from(tag)?.identifier ??
+              FeliCaIos.from(tag)?.currentIDm;
     return id == null ? null : NfcModel.uidToHex(id);
   }
 
@@ -394,6 +419,7 @@ class _LenOSHomeState extends State<LenOSHome> with WidgetsBindingObserver {
           overflow: TextOverflow.ellipsis,
         ),
         centerTitle: true,
+        actions: const [ScanButton()],
       ),
       body: const HomeSectionList(
         sections: [

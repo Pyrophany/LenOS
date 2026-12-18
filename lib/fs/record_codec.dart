@@ -102,15 +102,39 @@ class RecordCodec {
   static String describe(NdefRecord r) {
     if (isTerminalRecord(r)) return 'Terminal command';
     if (Headspace.isHeadspaceRecord(r)) return 'Headspace';
-    if (isTextRecord(r)) return 'Text';
+    // Plain text records open as LenOS files, like LenOS Code's own. A file
+    // with a LenOS header is named by the type it imports (Program, Package).
+    if (isTextRecord(r) || mimeType(r) == lenosMime) {
+      final kind = lenosFileType(decodeText(r) ?? '');
+      return kind ?? 'LenOS';
+    }
     if (isUriRecord(r)) return 'Link';
     final mime = mimeType(r);
-    if (mime != null) return mime;
+    if (mime != null) {
+      for (final e in mimeByExtension.entries) {
+        if (e.value == mime) return '.${e.key} file';
+      }
+      return mime;
+    }
     if (r.typeNameFormat == TypeNameFormat.empty) return 'Empty record';
     final type = ascii.decode(r.type, allowInvalid: true);
     return type.isEmpty
         ? 'Binary (${r.typeNameFormat.name})'
         : 'Binary ($type)';
+  }
+
+  static final _importLine =
+      RegExp(r'^import\s*\.\s*LenOS\s*:\s*([^\s{]+)', caseSensitive: false);
+
+  /// The file type a LenOS file declares, e.g. `Program` for
+  /// `import.LenOS:Program`, or null if none of the first 4 lines of [text]
+  /// is such an import.
+  static String? lenosFileType(String text) {
+    for (final line in text.replaceAll('﻿', '').split('\n').take(4)) {
+      final type = _importLine.firstMatch(line.trim())?.group(1);
+      if (type != null) return type[0].toUpperCase() + type.substring(1);
+    }
+    return null;
   }
 
   /// MIME type of LenOS source files (`.len`), as made by LenOS Code.

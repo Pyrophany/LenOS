@@ -85,7 +85,7 @@ class EditorSession extends ChangeNotifier {
   }
 
   /// Starting content of every new file.
-  static const newFileTemplate = 'mixin LenOS-DEVICE\nimport.LenOS: FileType\n{\n}';
+  static const newFileTemplate = 'mixin LenOS-DEVICE\nimport.LenOS:FileType\n{\n}';
 
   /// Opens an unsaved tab holding [newFileTemplate], saved into [folder].
   void newFile({String folder = '/'}) {

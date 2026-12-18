@@ -13,6 +13,7 @@ import 'fs/len_file.dart';
 import 'fs/record_codec.dart';
 import 'nfc_model.dart';
 import 'nfc_writing_dialog.dart';
+import 'scan_button.dart';
 import 'settings_page.dart';
 import 'terminal_style.dart';
 
@@ -96,6 +97,7 @@ class LoadedFilesPage extends StatelessWidget {
               : 'Devices',
         ),
         actions: [
+          const ScanButton(),
           PopupMenuButton<DeviceOrder>(
             tooltip: 'Order devices',
             icon: const Icon(Icons.sort),
@@ -857,6 +859,8 @@ class _DeviceFilesPageState extends State<DeviceFilesPage> {
         appBar: AppBar(
           title: Text(device.label),
           actions: [
+            // A scan would replace the files being edited.
+            if (!_editing) const ScanButton(),
             if (canChange && device.restorableBackup.isNotEmpty)
               IconButton(
                 tooltip: 'Restore previous files',

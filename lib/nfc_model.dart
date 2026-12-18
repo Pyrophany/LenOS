@@ -132,20 +132,34 @@ class NfcModel extends ChangeNotifier {
 
   // --- Writing ------------------------------------------------------------
 
-  /// Whether the NFC reader session is running, i.e. tags can be detected.
+  /// Whether NFC can be used: the reader session is running, or (iPhones)
+  /// opens as soon as something needs it.
   bool get readerActive => _readerActive;
 
+  /// Starts a scan for a device, where scans have to be started by hand
+  /// (iPhones). Null while devices are read whenever they are in range, or
+  /// when NFC is unavailable.
+  VoidCallback? get startScan => _startScan;
+  VoidCallback? _startScan;
+
   /// Called by the owner of the NFC session when it starts or stops.
-  void setReaderActive(bool active) {
+  void setReaderActive(bool active, {VoidCallback? startScan}) {
     if (_readerActive == active) return;
     _readerActive = active;
+    _startScan = active ? startScan : null;
     if (!active) {
-      final error = NfcWriteException('NFC stopped before a device was found.');
-      _pendingWrite?.fail(error);
-      _pendingHold?.fail(error);
-      _pendingWrite = null;
-      _pendingHold = null;
+      failPending(NfcWriteException('NFC stopped before a device was found.'));
     }
+    notifyListeners();
+  }
+
+  /// Fails a write or hold that has not reached a tag yet with [error].
+  void failPending(Object error) {
+    final NfcTagJob? request = _pendingWrite ?? _pendingHold;
+    if (request == null) return;
+    _pendingWrite = null;
+    _pendingHold = null;
+    request.fail(error);
     notifyListeners();
   }
 
@@ -237,14 +251,7 @@ class NfcModel extends ChangeNotifier {
   }
 
   /// Cancels a write or hold that has not reached a tag yet.
-  void cancelWrite() {
-    final NfcTagJob? request = _pendingWrite ?? _pendingHold;
-    if (request == null) return;
-    _pendingWrite = null;
-    _pendingHold = null;
-    request.fail(NfcWriteCancelled());
-    notifyListeners();
-  }
+  void cancelWrite() => failPending(NfcWriteCancelled());
 
   static String uidToHex(Uint8List uid) => uid
       .map((b) => b.toRadixString(16).padLeft(2, '0'))

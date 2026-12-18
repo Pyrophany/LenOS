@@ -153,7 +153,7 @@ void main() {
       await pump(tester);
       await tester.tap(find.text('alpha'));
       await tester.pumpAndSettle();
-      expect(find.text('File 1 · Text'), findsOneWidget);
+      expect(find.text('File 1 · LenOS'), findsOneWidget);
       expect(find.text('File 2 · Terminal command'), findsOneWidget);
       expect(find.text('hello world'), findsOneWidget);
 
@@ -197,7 +197,7 @@ void main() {
       expect(position.maxScrollExtent, greaterThan(0));
 
       // Tapping the title collapses it too.
-      await tester.tap(find.text('File 1 · Text'));
+      await tester.tap(find.text('File 1 · LenOS'));
       await tester.pumpAndSettle();
       expect(preview().maxLines, 6);
     });
@@ -209,8 +209,11 @@ void main() {
 
     testWidgets('empty state when nothing is favorited', (tester) async {
       await tester.pumpWidget(
-        ChangeNotifierProvider(
-          create: (_) => DeviceRegistry(),
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider(create: (_) => DeviceRegistry()),
+            ChangeNotifierProvider(create: (_) => NfcModel()),
+          ],
           child: const MaterialApp(home: LoadedFilesPage()),
         ),
       );
@@ -420,7 +423,7 @@ void main() {
       await drag.up();
       await tester.pumpAndSettle();
       expect(find.text('File 1 · Terminal command'), findsOneWidget);
-      expect(find.text('File 2 · Text'), findsOneWidget);
+      expect(find.text('File 2 · LenOS'), findsOneWidget);
 
       await tester.tap(find.text('Accept'));
       await tester.pump();
@@ -570,7 +573,7 @@ void main() {
       await saveInEditor(tester);
 
       expect(find.byType(CodeEditorPage), findsNothing);
-      expect(find.text('File 1 · Text'), findsOneWidget);
+      expect(find.text('File 1 · LenOS'), findsOneWidget);
       expect(find.text('hello edited'), findsOneWidget);
       expect(find.text('hello world'), findsNothing);
       expect(find.text('EDITED'), findsOneWidget);
@@ -648,13 +651,13 @@ void main() {
       }
       await drag.up();
       await tester.pumpAndSettle();
-      expect(find.text('File 2 · Text'), findsOneWidget);
+      expect(find.text('File 2 · LenOS'), findsOneWidget);
 
       await longPressMenu(tester, 'hello world', 'Edit');
       session.active!.controller.text = 'moved and edited';
       await tester.pump();
       await saveInEditor(tester);
-      expect(find.text('File 2 · Text'), findsOneWidget);
+      expect(find.text('File 2 · LenOS'), findsOneWidget);
       expect(find.text('moved and edited'), findsOneWidget);
     });
   });

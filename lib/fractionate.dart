@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:nfc_manager/ndef_record.dart';
 
@@ -42,7 +43,10 @@ Future<int> fractionate(
       return false;
     }
     if (await tag.isPresent()) return true;
-    log?.call('Device left range.');
+    // iOS also ends a scan by itself, a minute after it started at the latest.
+    log?.call(defaultTargetPlatform == TargetPlatform.iOS
+        ? 'Device left range, or the iPhone ended the scan.'
+        : 'Device left range.');
     return false;
   }
 

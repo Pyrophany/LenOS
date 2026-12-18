@@ -51,7 +51,7 @@ void main() {
     fs.createFolder('/scripts');
     await menu(tester, 'New File');
     expect(session.active!.controller.text,
-        'mixin LenOS-DEVICE\nimport.LenOS: FileType\n{\n}');
+        'mixin LenOS-DEVICE\nimport.LenOS:FileType\n{\n}');
     expect(find.textContaining('Ln 4, Col 1'), findsOneWidget);
 
     await menu(tester, 'Save File');

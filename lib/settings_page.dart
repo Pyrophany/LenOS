@@ -6,6 +6,8 @@ import 'color_picker_dialog.dart';
 import 'device_registry.dart';
 import 'lena_kitty_page.dart';
 import 'fs/fs_dialogs.dart';
+import 'nfc_model.dart';
+import 'scan_button.dart';
 import 'terminal_settings.dart';
 import 'terminal_style.dart';
 import 'theme_model.dart';
@@ -357,14 +359,20 @@ class DevicesPage extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Scanned Devices')),
+      appBar: AppBar(
+        title: const Text('Scanned Devices'),
+        actions: const [ScanButton()],
+      ),
       body: devices.isEmpty
-          ? const Center(
+          ? Center(
               child: Padding(
-                padding: EdgeInsets.all(24),
+                padding: const EdgeInsets.all(24),
                 child: Text(
-                  'No devices scanned yet.\n'
-                  'Hold an NFC device near the phone while LenOS is open.',
+                  context.watch<NfcModel>().startScan == null
+                      ? 'No devices scanned yet.\n'
+                            'Hold an NFC device near the phone while LenOS is open.'
+                      : 'No devices scanned yet.\n'
+                            'Tap the NFC button to scan one.',
                   textAlign: TextAlign.center,
                 ),
               ),

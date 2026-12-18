@@ -6,29 +6,29 @@ import 'package:webview_flutter/webview_flutter.dart';
 
 import 'tab_hooks.dart';
 
-/// Browses the LenOS documentation on the project's GitHub wiki.
+/// Browses the LenOS documentation on the project's GitHub page.
 ///
-/// Only wiki pages (see [isDocsUrl]) open inside the tab; every other link,
-/// including the rest of GitHub, is handed to the system browser. The tab keeps its own browsing history (see
-/// [_DocsHistory]) so back/forward and the last page viewed survive restarts.
+/// Only the project's pages (see [isDocsUrl]) open inside the tab; every other
+/// link, including the rest of GitHub, is handed to the system browser. The
+/// tab keeps its own browsing history (see [_DocsHistory]) so back/forward and
+/// the last page viewed survive restarts.
 class DocsPage extends StatefulWidget {
   const DocsPage({super.key});
 
-  /// The wiki itself; every page under it can be browsed inside the tab.
-  static final Uri wikiUrl = Uri.parse('https://github.com/Pyrophany/LenOS/wiki');
+  /// The project's main page, which shows its README. The tab opens on it and
+  /// back/home lead to it; every page under it can be browsed inside the tab.
+  static final Uri homeUrl = Uri.parse('https://github.com/Pyrophany/LenOS');
 
-  /// The page the tab opens on and that back/home lead to.
-  static final Uri homeUrl = Uri.parse('$wikiUrl/Documentation');
-
-  /// Whether [uri] is the wiki's landing page or one of its pages.
+  /// Whether [uri] is the project's main page or a page under it (its files,
+  /// wiki, ...).
   static bool isDocsUrl(Uri? uri) {
-    if (uri == null || uri.host != wikiUrl.host) return false;
+    if (uri == null || uri.host != homeUrl.host) return false;
     final path = uri.path.toLowerCase();
-    final wiki = wikiUrl.path.toLowerCase();
-    return path == wiki || path.startsWith('$wiki/');
+    final home = homeUrl.path.toLowerCase();
+    return path == home || path.startsWith('$home/');
   }
 
-  /// Whether [uri] is the Documentation page ([homeUrl]).
+  /// Whether [uri] is the project's main page ([homeUrl]).
   static bool isHomeUrl(Uri? uri) {
     if (uri == null || uri.host != homeUrl.host) return false;
     var path = uri.path.toLowerCase();
@@ -218,8 +218,10 @@ class _DocsPageState extends State<DocsPage> {
 /// The web view's own history is lost when the app closes, so the tab keeps
 /// this list itself and drives back/forward from it.
 class _DocsHistory {
-  static const _entriesKey = 'docs.history.entries';
-  static const _indexKey = 'docs.history.index';
+  // Renamed when the docs moved from the wiki to the project's main page, so
+  // the tab opens there instead of on the last wiki page viewed.
+  static const _entriesKey = 'docs.repoHistory.entries';
+  static const _indexKey = 'docs.repoHistory.index';
   static const _maxEntries = 50;
 
   List<String> entries = [];
@@ -233,7 +235,7 @@ class _DocsHistory {
     try {
       final prefs = await SharedPreferences.getInstance();
       final saved = [...?prefs.getStringList(_entriesKey)];
-      // Drop pages saved from an older docs site; they no longer belong here.
+      // Drop pages that are not the project's; they do not belong here.
       entries = saved
           .where((url) => DocsPage.isDocsUrl(Uri.tryParse(url)))
           .toList();
@@ -241,8 +243,7 @@ class _DocsHistory {
           ? (prefs.getInt(_indexKey) ?? entries.length - 1)
               .clamp(-1, entries.length - 1)
           : entries.length - 1;
-      // Going back always ends on the Documentation page, never anywhere
-      // else in the wiki.
+      // Going back always ends on the project's main page.
       if (entries.isNotEmpty &&
           !DocsPage.isHomeUrl(Uri.tryParse(entries.first))) {
         entries.insert(0, DocsPage.homeUrl.toString());
@@ -258,7 +259,7 @@ class _DocsHistory {
     if (url == current) return; // Reload or same-page update.
     entries = [...entries.take(index + 1), url];
     if (entries.length > _maxEntries) {
-      // Trim the oldest pages but keep the Documentation page at the bottom.
+      // Trim the oldest pages but keep the main page at the bottom.
       entries = [
         entries.first,
         ...entries.sublist(entries.length - _maxEntries + 1),
